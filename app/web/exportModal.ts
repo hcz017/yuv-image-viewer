@@ -18,9 +18,17 @@ export interface BatchChoice {
   quality: number;
 }
 
+export interface BatchProgress {
+  readonly cancelled: boolean;
+  update(done: number, total: number, fileName: string): void;
+  complete(summary: string): Promise<void>;
+  close(): void;
+}
+
 export interface ExportModal {
   choose(panes: readonly ExportPaneOption[]): Promise<ExportChoice | null>;
   chooseBatch(fileCount: number): Promise<BatchChoice | null>;
+  startBatchProgress(total: number): BatchProgress;
 }
 
 const QUALITY_PRESETS: ReadonlyArray<{ value: string; label: string }> = [
@@ -227,6 +235,115 @@ export function createExportModal(container: HTMLElement): ExportModal {
           }
         };
       });
+    },
+
+    startBatchProgress(total) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "modal-backdrop";
+      const modal = document.createElement("div");
+      modal.className = "modal";
+      const title = document.createElement("h2");
+      title.textContent = "批量格式转换";
+      const status = document.createElement("p");
+      status.className = "progress-status";
+      const track = document.createElement("div");
+      track.className = "progress-track";
+      const fill = document.createElement("div");
+      fill.className = "progress-fill";
+      track.append(fill);
+      const fileLine = document.createElement("p");
+      fileLine.className = "progress-file";
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const cancel = document.createElement("button");
+      cancel.textContent = "取消";
+      actions.append(cancel);
+      modal.append(title, status, track, fileLine, actions);
+      backdrop.append(modal);
+      container.append(backdrop);
+
+      let cancelled = false;
+      let completed = false;
+      let resolveComplete: (() => void) | null = null;
+
+      const update = (done: number, count: number, fileName: string) => {
+        if (cancelled || completed) {
+          return;
+        }
+        const percent = count > 0 ? Math.round((done / count) * 100) : 0;
+        status.textContent = `正在转换 ${done} / ${count}（${percent}%）`;
+        fill.style.width = `${percent}%`;
+        fileLine.textContent = fileName;
+        fileLine.title = fileName;
+      };
+
+      const requestCancel = () => {
+        if (cancelled || completed) {
+          return;
+        }
+        cancelled = true;
+        cancel.disabled = true;
+        cancel.textContent = "正在取消…";
+        status.textContent = "正在取消，等待当前文件处理完成…";
+      };
+
+      const finish = () => {
+        const resolve = resolveComplete;
+        resolveComplete = null;
+        resolve?.();
+      };
+
+      const onKeydown = (event: KeyboardEvent) => {
+        if (event.key === "Escape" || (completed && event.key === "Enter")) {
+          event.preventDefault();
+          if (completed) {
+            finish();
+          } else {
+            requestCancel();
+          }
+        }
+      };
+
+      const close = () => {
+        document.removeEventListener("keydown", onKeydown);
+        finish();
+        backdrop.remove();
+      };
+
+      update(0, total, "");
+      document.addEventListener("keydown", onKeydown);
+      cancel.onclick = () => {
+        if (completed) {
+          finish();
+        } else {
+          requestCancel();
+        }
+      };
+
+      return {
+        get cancelled() {
+          return cancelled;
+        },
+        update,
+        complete(summary) {
+          completed = true;
+          if (cancelled) {
+            status.textContent = "转换已取消";
+          } else {
+            fill.style.width = "100%";
+            status.textContent = "转换完成（100%）";
+          }
+          fileLine.classList.add("wrap");
+          fileLine.textContent = summary;
+          fileLine.title = summary;
+          cancel.disabled = false;
+          cancel.textContent = "确定";
+          return new Promise<void>((resolve) => {
+            resolveComplete = resolve;
+          });
+        },
+        close,
+      };
     },
   };
 }

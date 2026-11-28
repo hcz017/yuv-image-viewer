@@ -67,14 +67,16 @@ export function createAboutModal(): { show(deps: AboutModalDeps): void } {
         return wrapper;
       };
 
-      const modifier = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl";
+      const isMacPlatform = navigator.platform.toLowerCase().includes("mac");
+      const modifier = isMacPlatform ? "⌘" : "Ctrl";
+      const deleteKey = isMacPlatform ? "⌫ / Delete" : "Delete";
       const features = section("功能介绍", "about-list", FEATURES);
       const shortcuts = section("快捷键", "about-keys", [
         [`${modifier}+O`, "打开文件"],
         [`${modifier}+Shift+O`, "打开文件夹"],
         [`${modifier}+Shift+E`, "导出为 JPG"],
         ["F2", "重命名（文件列表，仅单选）"],
-        ["Delete", "移到回收站（文件列表）"],
+        [deleteKey, "移到回收站（文件列表）"],
         ["← / →", "上一张 / 下一张（大图模式）"],
         ["F", "适合窗口"],
         ["1", "实际大小（1:1）"],

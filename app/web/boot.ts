@@ -805,15 +805,17 @@ async function main() {
       let sameFormat = 0;
       let aborted = false;
       const failures: string[] = [];
-      notice.show(`正在转换 0/${targets.length}…`);
+      const progress = exportModal.startBatchProgress(targets.length);
+      gate.paused = true;
+      store.dispatch({ type: "setModal", open: true });
       try {
         for (let index = 0; index < targets.length; index++) {
-          if (store.get().generation !== state.generation) {
+          if (progress.cancelled || store.get().generation !== state.generation) {
             aborted = true;
             break;
           }
           const path = targets[index];
-          notice.show(`正在转换 ${index + 1}/${targets.length}…`);
+          progress.update(index, targets.length, policy.basename(path));
           const target = replaceExtension(path, choice.format);
           // 源文件已经是目标格式，无需转换，也不属于「目标已存在」
           if (policy.key(target) === policy.key(path)) {
@@ -840,36 +842,43 @@ async function main() {
             failures.push(`${policy.basename(path)}：${errorMessage(error)}`);
           }
         }
-      } finally {
-        notice.hide();
-      }
 
-      if (!aborted && converted > 0) {
-        try {
-          await refreshCurrentList();
-        } catch (error) {
-          showBanner(`已转换 ${converted} 个文件，但刷新列表失败：${errorMessage(error)}`);
-          return;
+        if (!aborted && converted > 0) {
+          try {
+            await refreshCurrentList();
+          } catch (error) {
+            showBanner(`已转换 ${converted} 个文件，但刷新列表失败：${errorMessage(error)}`);
+            return;
+          }
         }
-      }
 
-      const parts = [`${aborted ? "转换已中断，已转换" : "已转换"} ${converted} 个文件`];
-      if (sameFormat > 0) {
-        parts.push(`跳过 ${sameFormat} 个（已是 ${label} 格式）`);
-      }
-      if (skipped > 0) {
-        parts.push(`跳过 ${skipped} 个（目标已存在）`);
-      }
-      if (failures.length > 0) {
-        parts.push(`失败 ${failures.length} 个`);
-      }
-      const summary = `${parts.join("，")}（${label}）`;
-      if (failures.length > 0) {
-        showBanner(
-          `${summary}；${failures.slice(0, 3).join("；")}${failures.length > 3 ? " 等" : ""}`
-        );
-      } else {
-        showSuccess(summary);
+        const interrupted = progress.cancelled ? "转换已取消，已转换" : "转换已中断，已转换";
+        const parts = [`${aborted ? interrupted : "已转换"} ${converted} 个文件`];
+        if (sameFormat > 0) {
+          parts.push(`跳过 ${sameFormat} 个（已是 ${label} 格式）`);
+        }
+        if (skipped > 0) {
+          parts.push(`跳过 ${skipped} 个（目标已存在）`);
+        }
+        if (failures.length > 0) {
+          parts.push(`失败 ${failures.length} 个`);
+        }
+        const summary = `${parts.join("，")}（${label}）`;
+
+        // 转换结束后保留进度窗口，等待用户确认后再关闭
+        await progress.complete(summary);
+
+        if (failures.length > 0) {
+          showBanner(
+            `${summary}；${failures.slice(0, 3).join("；")}${failures.length > 3 ? " 等" : ""}`
+          );
+        } else {
+          showSuccess(summary);
+        }
+      } finally {
+        progress.close();
+        store.dispatch({ type: "setModal", open: false });
+        gate.paused = false;
       }
     } finally {
       batchRunning = false;
@@ -1188,7 +1197,7 @@ async function main() {
       return;
     }
 
-    if (event.key === "Delete") {
+    if (event.key === "Delete" || (platform.os === "macos" && event.key === "Backspace")) {
       if (state.mode.kind === "list" && state.selectionOrder.length > 0) {
         event.preventDefault();
         void deleteFiles(state.selectionOrder);

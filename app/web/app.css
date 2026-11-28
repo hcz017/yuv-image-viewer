@@ -696,6 +696,42 @@ body.resizing {
   word-break: break-all;
 }
 
+.modal .progress-status {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  height: 8px;
+  margin: 10px 0 0;
+  border-radius: 999px;
+  background: #e6eaee;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width 0.15s var(--ease);
+}
+
+.modal .progress-file {
+  min-height: 18px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal .progress-file.wrap {
+  white-space: normal;
+  word-break: break-all;
+}
+
 .modal-error {
   min-height: 18px;
   color: #b23c2a;
