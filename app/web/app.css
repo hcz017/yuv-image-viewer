@@ -757,6 +757,16 @@ body.resizing {
   color: var(--muted);
 }
 
+.modal .dir-text {
+  margin: 6px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
 .field input,
 .field select {
   width: 200px;

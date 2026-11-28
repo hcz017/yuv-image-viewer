@@ -794,7 +794,9 @@ async function main() {
 
     batchRunning = true;
     try {
-      const choice = await withModal(() => exportModal.chooseBatch(targets.length));
+      const choice = await withModal(() =>
+        exportModal.chooseBatch(targets.length, state.dir, () => host.pickDirectory())
+      );
       if (!choice) {
         return;
       }
@@ -816,12 +818,15 @@ async function main() {
           }
           const path = targets[index];
           progress.update(index, targets.length, policy.basename(path));
-          const target = replaceExtension(path, choice.format);
           // 源文件已经是目标格式，无需转换，也不属于「目标已存在」
-          if (policy.key(target) === policy.key(path)) {
+          if (policy.key(replaceExtension(path, choice.format)) === policy.key(path)) {
             sameFormat++;
             continue;
           }
+          const target = policy.join(
+            choice.outputDir,
+            exportFileName(policy.basename(path), choice.format)
+          );
           if (await targetExists(target)) {
             skipped++;
             continue;

@@ -16,6 +16,7 @@ export interface ExportChoice {
 export interface BatchChoice {
   format: ExportFormat;
   quality: number;
+  outputDir: string;
 }
 
 export interface BatchProgress {
@@ -27,7 +28,11 @@ export interface BatchProgress {
 
 export interface ExportModal {
   choose(panes: readonly ExportPaneOption[]): Promise<ExportChoice | null>;
-  chooseBatch(fileCount: number): Promise<BatchChoice | null>;
+  chooseBatch(
+    fileCount: number,
+    outputDir: string,
+    pickDirectory: () => Promise<string | null>
+  ): Promise<BatchChoice | null>;
   startBatchProgress(total: number): BatchProgress;
 }
 
@@ -192,7 +197,7 @@ export function createExportModal(container: HTMLElement): ExportModal {
       });
     },
 
-    chooseBatch(fileCount) {
+    chooseBatch(fileCount, outputDir, pickDirectory) {
       return new Promise<BatchChoice | null>((resolve) => {
         const { backdrop, body, cancel, confirm } = createBackdrop(
           container,
@@ -201,7 +206,22 @@ export function createExportModal(container: HTMLElement): ExportModal {
         );
 
         const info = document.createElement("p");
-        info.textContent = `共 ${fileCount} 个文件，结果保存到各自所在目录，同名文件将被跳过。`;
+        info.textContent = `共 ${fileCount} 个文件，结果保存到以下目录，同名文件将被跳过。`;
+
+        const dirRow = document.createElement("div");
+        dirRow.className = "field";
+        const dirLabel = document.createElement("span");
+        dirLabel.textContent = "输出目录";
+        const pickButton = document.createElement("button");
+        pickButton.textContent = "选择目录…";
+        dirRow.append(dirLabel, pickButton);
+        const dirText = document.createElement("p");
+        dirText.className = "dir-text";
+
+        const syncOutput = () => {
+          dirText.textContent = outputDir;
+          dirText.title = outputDir;
+        };
 
         const hint = document.createElement("p");
         hint.className = "muted";
@@ -211,8 +231,24 @@ export function createExportModal(container: HTMLElement): ExportModal {
         };
 
         const form = createFormatForm(updateHint);
-        body.append(info, form.formatRow, form.qualityRow, hint);
+        body.append(info, form.formatRow, form.qualityRow, dirRow, dirText, hint);
         updateHint();
+        syncOutput();
+
+        pickButton.onclick = async () => {
+          pickButton.disabled = true;
+          try {
+            const dir = await pickDirectory();
+            if (dir) {
+              outputDir = dir;
+              syncOutput();
+            }
+          } catch {
+            // 用户取消或选择失败时保持原目录
+          } finally {
+            pickButton.disabled = false;
+          }
+        };
 
         const close = (value: BatchChoice | null) => {
           document.removeEventListener("keydown", onKeydown);
@@ -228,7 +264,8 @@ export function createExportModal(container: HTMLElement): ExportModal {
 
         document.addEventListener("keydown", onKeydown);
         cancel.onclick = () => close(null);
-        confirm.onclick = () => close({ format: form.format(), quality: form.quality() });
+        confirm.onclick = () =>
+          close({ format: form.format(), quality: form.quality(), outputDir });
         backdrop.onclick = (event) => {
           if (event.target === backdrop) {
             close(null);
