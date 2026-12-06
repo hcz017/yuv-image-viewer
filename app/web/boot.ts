@@ -11,7 +11,7 @@ import { createPathPolicy, type PathPolicy } from "../../common/pathPolicy";
 import { pushRecentDir } from "../../common/recentDirs";
 import { isImageFormat, makeSpec, validateSpec } from "../../common/spec";
 import { fromWireEntry, type FileRow, type SortKey, type YuvFormat } from "../../common/types";
-import { createAboutModal } from "./aboutModal";
+import { createAboutModal, createShortcutsModal } from "./aboutModal";
 import { createCacheModal } from "./cacheModal";
 import { createCompareView } from "./compareView";
 import { createDelayedNotice } from "./delayedNotice";
@@ -380,6 +380,9 @@ async function main() {
     backToList: () => {
       store.dispatch({ type: "backToList" });
     },
+    showShortcuts: () => {
+      shortcuts.show();
+    },
     showAbout: () => {
       about.show({
         version: appVersion,
@@ -389,6 +392,7 @@ async function main() {
     },
   });
   const about = createAboutModal();
+  const shortcuts = createShortcutsModal();
   menu.setRecent(recentDirs);
 
   const basename = (path: string) => {

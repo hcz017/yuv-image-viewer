@@ -10,6 +10,7 @@ export interface MenuBarDeps {
   canAdjustSpec: () => boolean;
   manageSpecCache: () => void;
   backToList: () => void;
+  showShortcuts: () => void;
   showAbout: () => void;
 }
 
@@ -129,7 +130,10 @@ export function createMenuBar(container: HTMLElement, deps: MenuBarDeps): MenuBa
   };
 
   menu("文件", fileEntries);
-  menu("帮助", () => [item("关于 YUV Image Viewer", deps.showAbout)]);
+  menu("帮助", () => [
+    item("快捷键…", deps.showShortcuts),
+    item("关于 YUV Image Viewer", deps.showAbout),
+  ]);
 
   container.append(menus);
 
