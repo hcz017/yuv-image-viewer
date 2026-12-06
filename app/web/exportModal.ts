@@ -13,10 +13,20 @@ export interface ExportChoice {
   quality: number;
 }
 
+export type BatchScope = "all" | "selected";
+
 export interface BatchChoice {
   format: ExportFormat;
   quality: number;
   outputDir: string;
+  scope: BatchScope;
+}
+
+export interface BatchOptions {
+  allCount: number;
+  selectedCount: number;
+  outputDir: string;
+  pickDirectory: () => Promise<string | null>;
 }
 
 export interface BatchProgress {
@@ -28,11 +38,7 @@ export interface BatchProgress {
 
 export interface ExportModal {
   choose(panes: readonly ExportPaneOption[]): Promise<ExportChoice | null>;
-  chooseBatch(
-    fileCount: number,
-    outputDir: string,
-    pickDirectory: () => Promise<string | null>
-  ): Promise<BatchChoice | null>;
+  chooseBatch(options: BatchOptions): Promise<BatchChoice | null>;
   startBatchProgress(total: number): BatchProgress;
 }
 
@@ -197,7 +203,9 @@ export function createExportModal(container: HTMLElement): ExportModal {
       });
     },
 
-    chooseBatch(fileCount, outputDir, pickDirectory) {
+    chooseBatch(options) {
+      const { allCount, selectedCount, pickDirectory } = options;
+      let { outputDir } = options;
       return new Promise<BatchChoice | null>((resolve) => {
         const { backdrop, body, cancel, confirm } = createBackdrop(
           container,
@@ -206,7 +214,43 @@ export function createExportModal(container: HTMLElement): ExportModal {
         );
 
         const info = document.createElement("p");
-        info.textContent = `共 ${fileCount} 个文件，结果保存到以下目录，同名文件将被跳过。`;
+
+        const makeScopeOption = (value: BatchScope, labelText: string, disabled: boolean) => {
+          const label = document.createElement("label");
+          label.className = "scope-option";
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = "batch-scope";
+          input.value = value;
+          input.disabled = disabled;
+          input.checked = value === "all" ? selectedCount < 2 : selectedCount >= 2;
+          const text = document.createElement("span");
+          text.textContent = labelText;
+          label.append(input, text);
+          return { label, input };
+        };
+
+        const scopeRow = document.createElement("div");
+        scopeRow.className = "field";
+        const scopeLabel = document.createElement("span");
+        scopeLabel.textContent = "转换范围";
+        const scopeOptions = document.createElement("div");
+        scopeOptions.className = "scope-options";
+        const allOption = makeScopeOption("all", `全部文件（${allCount}）`, allCount === 0);
+        const selectedOption = makeScopeOption(
+          "selected",
+          `仅选中（${selectedCount}）`,
+          selectedCount === 0
+        );
+        scopeOptions.append(allOption.label, selectedOption.label);
+        scopeRow.append(scopeLabel, scopeOptions);
+
+        const syncInfo = () => {
+          const count = selectedOption.input.checked ? selectedCount : allCount;
+          info.textContent = `将转换 ${count} 个文件，结果保存到以下目录，同名文件将被跳过。`;
+        };
+        allOption.input.onchange = syncInfo;
+        selectedOption.input.onchange = syncInfo;
 
         const dirRow = document.createElement("div");
         dirRow.className = "field";
@@ -231,8 +275,17 @@ export function createExportModal(container: HTMLElement): ExportModal {
         };
 
         const form = createFormatForm(updateHint);
-        body.append(info, form.formatRow, form.qualityRow, dirRow, dirText, hint);
+        body.append(
+          info,
+          scopeRow,
+          form.formatRow,
+          form.qualityRow,
+          dirRow,
+          dirText,
+          hint
+        );
         updateHint();
+        syncInfo();
         syncOutput();
 
         pickButton.onclick = async () => {
@@ -265,7 +318,12 @@ export function createExportModal(container: HTMLElement): ExportModal {
         document.addEventListener("keydown", onKeydown);
         cancel.onclick = () => close(null);
         confirm.onclick = () =>
-          close({ format: form.format(), quality: form.quality(), outputDir });
+          close({
+            format: form.format(),
+            quality: form.quality(),
+            outputDir,
+            scope: selectedOption.input.checked ? "selected" : "all",
+          });
         backdrop.onclick = (event) => {
           if (event.target === backdrop) {
             close(null);

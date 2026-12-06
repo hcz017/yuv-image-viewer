@@ -767,6 +767,32 @@ body.resizing {
   user-select: text;
 }
 
+.scope-options {
+  display: flex;
+  gap: 12px;
+}
+
+.scope-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.field .scope-option input {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--brand);
+}
+
+.scope-option span {
+  color: var(--text);
+}
+
 .field input,
 .field select {
   width: 200px;

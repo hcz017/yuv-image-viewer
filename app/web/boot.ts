@@ -357,7 +357,11 @@ async function main() {
     },
     canBatchConvert: () => {
       const state = store.get();
-      return !batchRunning && state.mode.kind === "list" && state.rows.length > 0;
+      return (
+        !batchRunning &&
+        state.mode.kind === "list" &&
+        filterRows(state.rows, state.filter).length > 0
+      );
     },
     adjustSpec: () => {
       void adjustCurrentSpec();
@@ -782,22 +786,31 @@ async function main() {
       showBanner("请回到文件列表后再进行批量转换");
       return;
     }
-    const selected = new Set(state.selectionOrder.map((path) => policy.key(path)));
-    const targets =
-      state.selectionOrder.length > 0
-        ? state.rows.map((row) => row.path).filter((path) => selected.has(policy.key(path)))
-        : state.rows.map((row) => row.path);
-    if (targets.length === 0) {
+    const visibleRows = filterRows(state.rows, state.filter);
+    const allTargets = visibleRows.map((row) => row.path);
+    if (allTargets.length === 0) {
       showBanner("当前列表没有可转换的文件");
       return;
     }
+    const selectedKeys = new Set(state.selectionOrder.map((path) => policy.key(path)));
+    const selectedTargets = allTargets.filter((path) => selectedKeys.has(policy.key(path)));
 
     batchRunning = true;
     try {
       const choice = await withModal(() =>
-        exportModal.chooseBatch(targets.length, state.dir, () => host.pickDirectory())
+        exportModal.chooseBatch({
+          allCount: allTargets.length,
+          selectedCount: selectedTargets.length,
+          outputDir: state.dir,
+          pickDirectory: () => host.pickDirectory(),
+        })
       );
       if (!choice) {
+        return;
+      }
+      const targets = choice.scope === "selected" ? selectedTargets : allTargets;
+      if (targets.length === 0) {
+        showBanner("当前没有可转换的文件");
         return;
       }
       const label = choice.format.toUpperCase();
